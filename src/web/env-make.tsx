@@ -1,7 +1,7 @@
 import { Stack, Text } from "@earendil-works/elanor-react";
 import type { InputOf } from "@earendil-works/pi-roam/v1";
-import { type MakeProps, useMakeState } from "@earendil-works/pi-roam/v1/web";
-import { useMemo, useState } from "react";
+import { type MakeProps, type MakeState, useMakeState } from "@earendil-works/pi-roam/v1/web";
+import { useState } from "react";
 import type { CodewireEnvironment, Isolation, Placement } from "../contract.ts";
 
 type EnvInput = InputOf<typeof CodewireEnvironment>;
@@ -18,27 +18,31 @@ export function EnvMake({ onState, blocked }: MakeProps<EnvInput>) {
 	const [isolation, setIsolation] = useState<Isolation>("standard");
 	const [idleSuspend, setIdleSuspend] = useState("");
 
-	const state = useMemo(() => {
-		const trimmed = envName.trim();
-		if (!trimmed) return { ready: false as const };
-		const input: EnvInput = {
-			mode,
-			placement,
-			envName: trimmed,
-			...(mode === "create" && repo.trim() ? { repo: repo.trim() } : {}),
-			...(mode === "create" && preset.trim() ? { preset: preset.trim() } : {}),
-			...(mode === "create" && cpu.trim() ? { cpu: cpu.trim() } : {}),
-			...(mode === "create" && memory.trim() ? { memory: memory.trim() } : {}),
-			...(mode === "create" && profile.trim() ? { profile: profile.trim() } : {}),
-			...(mode === "create" && placement === "cloud" ? { isolation } : {}),
-			...(mode === "create" && placement === "cloud" && idleSuspend.trim()
-				? { idleSuspend: idleSuspend.trim() }
-				: {}),
-		};
-		return { ready: true as const, name: trimmed, input };
-	}, [mode, placement, envName, repo, preset, cpu, memory, profile, isolation, idleSuspend]);
-
-	useMakeState(onState, state);
+	useMakeState(
+		onState,
+		(): MakeState<EnvInput> => {
+			const trimmed = envName.trim();
+			if (!trimmed) {
+				return { kind: "missing", line: "Enter an environment name", name: "" };
+			}
+			const input: EnvInput = {
+				mode,
+				placement,
+				envName: trimmed,
+				...(mode === "create" && repo.trim() ? { repo: repo.trim() } : {}),
+				...(mode === "create" && preset.trim() ? { preset: preset.trim() } : {}),
+				...(mode === "create" && cpu.trim() ? { cpu: cpu.trim() } : {}),
+				...(mode === "create" && memory.trim() ? { memory: memory.trim() } : {}),
+				...(mode === "create" && profile.trim() ? { profile: profile.trim() } : {}),
+				...(mode === "create" && placement === "cloud" ? { isolation } : {}),
+				...(mode === "create" && placement === "cloud" && idleSuspend.trim()
+					? { idleSuspend: idleSuspend.trim() }
+					: {}),
+			};
+			return { kind: "ready", name: trimmed, input };
+		},
+		[mode, placement, envName, repo, preset, cpu, memory, profile, isolation, idleSuspend],
+	);
 
 	return (
 		<Stack gap="small">

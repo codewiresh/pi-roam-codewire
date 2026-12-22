@@ -1,7 +1,7 @@
 import { Stack } from "@earendil-works/elanor-react";
 import type { InputOf } from "@earendil-works/pi-roam/v1";
-import { type MakeProps, useMakeState } from "@earendil-works/pi-roam/v1/web";
-import { useMemo, useState } from "react";
+import { type MakeProps, type MakeState, useMakeState } from "@earendil-works/pi-roam/v1/web";
+import { useState } from "react";
 import type { CodewireEnvironmentId, CodewirePreview, PreviewAccess } from "../contract.ts";
 
 type PreviewInput = InputOf<typeof CodewirePreview>;
@@ -12,24 +12,29 @@ export function PreviewMake({ onState, blocked }: MakeProps<PreviewInput>) {
 	const [path, setPath] = useState("/");
 	const [access, setAccess] = useState<PreviewAccess>("creator");
 
-	const state = useMemo(() => {
-		const port = Number.parseInt(portText, 10);
-		if (!envId.trim() || !Number.isFinite(port) || port < 1 || port > 65535) {
-			return { ready: false as const };
-		}
-		return {
-			ready: true as const,
-			name: `Preview :${port}`,
-			input: {
-				env: envId.trim() as CodewireEnvironmentId,
-				port,
-				path: path.trim() || "/",
-				access,
-			},
-		};
-	}, [envId, portText, path, access]);
-
-	useMakeState(onState, state);
+	useMakeState(
+		onState,
+		(): MakeState<PreviewInput> => {
+			const port = Number.parseInt(portText, 10);
+			if (!envId.trim()) {
+				return { kind: "missing", line: "Enter a Codewire environment ID", name: "" };
+			}
+			if (!Number.isFinite(port) || port < 1 || port > 65535) {
+				return { kind: "missing", line: "Enter a valid port (1-65535)", name: "" };
+			}
+			return {
+				kind: "ready",
+				name: `Preview :${port}`,
+				input: {
+					env: envId.trim() as CodewireEnvironmentId,
+					port,
+					path: path.trim() || "/",
+					access,
+				},
+			};
+		},
+		[envId, portText, path, access],
+	);
 
 	return (
 		<Stack gap="small">
