@@ -90,6 +90,7 @@ export default defineFacet((host, self) => {
 	});
 
 	thingTools(self, CodewireEnvironment, {
+		description: "Codewire Environments: create, attach, control, snapshot, and fork isolated Cloud Sandboxes and Local VMs.",
 		instructions: ENV_INSTRUCTIONS,
 		tools: (here) => [
 			defineTool({
@@ -247,6 +248,7 @@ export default defineFacet((host, self) => {
 	});
 
 	thingTools(self, CodewirePreview, {
+		description: "Codewire Previews: publish a port from a Codewire Environment and open a live preview pane beside the chat.",
 		instructions: PREVIEW_INSTRUCTIONS,
 		tools: (here) => [
 			defineTool({
