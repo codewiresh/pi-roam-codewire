@@ -43,9 +43,7 @@ const ENV_INSTRUCTIONS =
 	"Codewire Environments are isolated Cloud Sandboxes and Local VMs with credential-proxy security (keys never enter " +
 	"the VM). Create or attach an environment, then move your session to it with " +
 	'`pi__sessions__session__configure({ location: { machine: env, folder: "/workspace" } })` to run coding tools and ' +
-	"terminals inside it. To show a live web app running in the environment right beside the chat, bind the server to " +
-	"`0.0.0.0`, call `codewire__environments__preview__open({ env, port, name?, path?, access? })`, and open it with " +
-	"`pi__things__workspace__open({ thing: preview })`.";
+	"terminals inside it. Port forwards (`pi__ports__forwards__open`) work natively on Codewire environments via `cw ports`.";
 
 const PREVIEW_INSTRUCTIONS =
 	"Opens a live Codewire Preview in a Pi Roam pane beside the chat. Call `open({ env, port, name?, path?, access? })` " +
@@ -116,25 +114,32 @@ export default defineFacet((host, self) => {
 				structuredOutputSchema: obj({ env: CodewireEnvironmentId }),
 				execute: async (args, _api, context) => {
 					const env = await chord(
-						makeAsAgents(here, CodewireEnvironment, {
-							name: args.name,
-							input: {
-								mode: "create",
-								envName: args.envName ?? args.name,
-								placement: args.placement,
-								repo: args.repo,
-								preset: args.preset,
-								region: args.region,
-								cpu: args.cpu,
-								memory: args.memory,
-								disk: args.disk,
-								profile: args.profile,
-								noProfile: args.noProfile,
-								isolation: args.isolation,
-								idleSuspend: args.idleSuspend,
-								snapshot: args.snapshot,
-							},
-						}),
+						async (ctx) =>
+							makeAsAgents(
+								here,
+								here.workspace,
+								CodewireEnvironment,
+								{
+									name: args.name,
+									input: {
+										mode: "create",
+										envName: args.envName ?? args.name,
+										placement: args.placement,
+										repo: args.repo,
+										preset: args.preset,
+										region: args.region,
+										cpu: args.cpu,
+										memory: args.memory,
+										disk: args.disk,
+										profile: args.profile,
+										noProfile: args.noProfile,
+										isolation: args.isolation,
+										idleSuspend: args.idleSuspend,
+										snapshot: args.snapshot,
+									},
+								},
+								ctx,
+							),
 						context,
 					);
 					return answered({ env: env as CodewireEnvironmentId });
@@ -152,14 +157,21 @@ export default defineFacet((host, self) => {
 				structuredOutputSchema: obj({ env: CodewireEnvironmentId }),
 				execute: async (args, _api, context) => {
 					const env = await chord(
-						makeAsAgents(here, CodewireEnvironment, {
-							name: args.name,
-							input: {
-								mode: "attach",
-								envName: args.envName,
-								placement: args.placement,
-							},
-						}),
+						async (ctx) =>
+							makeAsAgents(
+								here,
+								here.workspace,
+								CodewireEnvironment,
+								{
+									name: args.name,
+									input: {
+										mode: "attach",
+										envName: args.envName,
+										placement: args.placement,
+									},
+								},
+								ctx,
+							),
 						context,
 					);
 					return answered({ env: env as CodewireEnvironmentId });
@@ -170,7 +182,10 @@ export default defineFacet((host, self) => {
 				description: `Starts a stopped Codewire environment (${ENV_FROM}).`,
 				parameters: obj({ env: CodewireEnvironmentId }),
 				execute: async ({ env }, _api, context) => {
-					const details = await getThingWith(here, CodewireEnvironment, env, (ref, ctx) => ref.start({}, ctx), context);
+					const details = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).start({}, ctx),
+						context,
+					);
 					return answered(details);
 				},
 			}),
@@ -179,7 +194,10 @@ export default defineFacet((host, self) => {
 				description: `Stops a running Codewire environment, keeping its disk (${ENV_FROM}).`,
 				parameters: obj({ env: CodewireEnvironmentId }),
 				execute: async ({ env }, _api, context) => {
-					const details = await getThingWith(here, CodewireEnvironment, env, (ref, ctx) => ref.stop({}, ctx), context);
+					const details = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).stop({}, ctx),
+						context,
+					);
 					return answered(details);
 				},
 			}),
@@ -188,11 +206,8 @@ export default defineFacet((host, self) => {
 				description: `Suspends a running cloud Codewire environment in place, keeping processes in RAM (${ENV_FROM}).`,
 				parameters: obj({ env: CodewireEnvironmentId }),
 				execute: async ({ env }, _api, context) => {
-					const details = await getThingWith(
-						here,
-						CodewireEnvironment,
-						env,
-						(ref, ctx) => ref.suspend({}, ctx),
+					const details = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).suspend({}, ctx),
 						context,
 					);
 					return answered(details);
@@ -203,11 +218,8 @@ export default defineFacet((host, self) => {
 				description: `Resumes a suspended cloud Codewire environment (${ENV_FROM}).`,
 				parameters: obj({ env: CodewireEnvironmentId }),
 				execute: async ({ env }, _api, context) => {
-					const details = await getThingWith(
-						here,
-						CodewireEnvironment,
-						env,
-						(ref, ctx) => ref.resume({}, ctx),
+					const details = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).resume({}, ctx),
 						context,
 					);
 					return answered(details);
@@ -219,11 +231,8 @@ export default defineFacet((host, self) => {
 				parameters: obj({ env: CodewireEnvironmentId, name: opt(str({ max: 128 })) }),
 				structuredOutputSchema: SnapshotInfo,
 				execute: async ({ env, name }, _api, context) => {
-					const snap = await getThingWith(
-						here,
-						CodewireEnvironment,
-						env,
-						(ref, ctx) => ref.snapshot({ name }, ctx),
+					const snap = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).snapshot({ name }, ctx),
 						context,
 					);
 					return answered(snap);
@@ -234,11 +243,8 @@ export default defineFacet((host, self) => {
 				description: `Live-forks a Codewire cloud environment into a new environment (${ENV_FROM}).`,
 				parameters: obj({ env: CodewireEnvironmentId, name: str({ min: 1, max: 128 }) }),
 				execute: async ({ env, name }, _api, context) => {
-					const forked = await getThingWith(
-						here,
-						CodewireEnvironment,
-						env,
-						(ref, ctx) => ref.fork({ name }, ctx),
+					const forked = await chord(
+						async (ctx) => (await getThingWith(CodewireEnvironment, env, "edit", ctx)).fork({ name }, ctx),
 						context,
 					);
 					return answered(forked);
@@ -265,10 +271,17 @@ export default defineFacet((host, self) => {
 				structuredOutputSchema: obj({ preview: CodewirePreviewId }),
 				execute: async ({ env, port, name, path, access }, _api, context) => {
 					const preview = await chord(
-						makeAsAgents(here, CodewirePreview, {
-							name: name ?? `Preview :${port}`,
-							input: { env, port, path, access },
-						}),
+						async (ctx) =>
+							makeAsAgents(
+								here,
+								here.workspace,
+								CodewirePreview,
+								{
+									name: name ?? `Preview :${port}`,
+									input: { env, port, path, access },
+								},
+								ctx,
+							),
 						context,
 					);
 					return answered({ preview: preview as CodewirePreviewId });
