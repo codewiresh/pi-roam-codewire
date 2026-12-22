@@ -116,8 +116,8 @@ export default defineFacet((host, self) => {
 					const env = await chord(
 						async (ctx) =>
 							makeAsAgents(
-								here,
 								here.workspace,
+								undefined,
 								CodewireEnvironment,
 								{
 									name: args.name,
@@ -159,8 +159,8 @@ export default defineFacet((host, self) => {
 					const env = await chord(
 						async (ctx) =>
 							makeAsAgents(
-								here,
 								here.workspace,
+								undefined,
 								CodewireEnvironment,
 								{
 									name: args.name,
@@ -273,8 +273,8 @@ export default defineFacet((host, self) => {
 					const preview = await chord(
 						async (ctx) =>
 							makeAsAgents(
-								here,
 								here.workspace,
+								undefined,
 								CodewirePreview,
 								{
 									name: name ?? `Preview :${port}`,
