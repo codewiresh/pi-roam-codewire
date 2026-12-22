@@ -43,6 +43,12 @@ export function AccountSettings({
 		setDefaultPreviewAccess(config.defaultPreviewAccess);
 	}, [config]);
 
+	useEffect(() => {
+		if (!readOnly && manage !== undefined && !status.checkedAt && !checkAction.pending) {
+			void checkAction.run((ctx) => manage.check({}, ctx));
+		}
+	}, [readOnly, manage, status.checkedAt]);
+
 	const disabled = readOnly || manage === undefined || saveAction.pending;
 
 	return (

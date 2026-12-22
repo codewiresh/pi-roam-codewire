@@ -16,7 +16,7 @@ export default defineFacet((_host, self) => {
 		icon: CloudIcon,
 		views: [],
 		configuration: true,
-		settings: { component: AccountSettings },
+		settings: { component: AccountSettings, read: ["config", "status", "discovered"] },
 	});
 	thingPage(self, CodewireEnvironment, {
 		title: messages.message("envTitle"),
@@ -24,7 +24,7 @@ export default defineFacet((_host, self) => {
 		views: [],
 		configuration: true,
 		make: { component: EnvMake },
-		settings: { component: EnvSettings },
+		settings: { component: EnvSettings, read: ["status", "details"] },
 	});
 	thingPage(self, CodewirePreview, {
 		title: messages.message("previewTitle"),

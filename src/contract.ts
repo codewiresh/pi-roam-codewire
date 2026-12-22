@@ -21,7 +21,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
-import { Machine, MachineStatus } from "@earendil-works/pi-roam/v1/environments";
+import { Machine } from "@earendil-works/pi-roam/v1/environments";
 import { messages } from "./messages.ts";
 import { codewirePlugin } from "./plugin.ts";
 
@@ -71,35 +71,44 @@ export const CodewireAccount = codewirePlugin.thing("account", {
 	version: 1,
 	seed: { name: "Codewire", input: {} },
 	input: obj({}),
-	ticks: {
-		read: { label: messages.message("accountTitle"), for: "people", atLeast: viewer },
-		manage: { label: messages.message("tickManage"), for: "people", gives: ["read"], atLeast: admin },
+	state: {
+		config: AccountConfig,
+		status: AccountStatus,
+		discovered: arr(DiscoveredEnv),
 	},
-	members: {
-		config: { schema: AccountConfig, tick: "read" },
-		status: { schema: AccountStatus, tick: "read" },
-		discovered: { schema: arr(DiscoveredEnv), tick: "read" },
-		updateConfig: {
-			member: method(
-				obj({
-					cwBinary: opt(str()),
-					server: opt(str()),
-					org: opt(str()),
-					defaultPlacement: opt(Placement),
-					defaultRegion: opt(str()),
-					defaultCpu: opt(str()),
-					defaultMemory: opt(str()),
-					defaultDisk: opt(str()),
-					defaultProfile: opt(str()),
-					defaultIdleSuspend: opt(str()),
-					defaultPreviewAccess: opt(PreviewAccess),
-				}),
-				AccountConfig,
-			),
-			tick: "manage",
+	methods: {
+		updateConfig: method(
+			obj({
+				cwBinary: opt(str()),
+				server: opt(str()),
+				org: opt(str()),
+				defaultPlacement: opt(Placement),
+				defaultRegion: opt(str()),
+				defaultCpu: opt(str()),
+				defaultMemory: opt(str()),
+				defaultDisk: opt(str()),
+				defaultProfile: opt(str()),
+				defaultIdleSuspend: opt(str()),
+				defaultPreviewAccess: opt(PreviewAccess),
+			}),
+			AccountConfig,
+		),
+		check: method(obj({}), AccountStatus),
+		listEnvironments: method(obj({ placement: opt(Placement) }), arr(DiscoveredEnv)),
+	},
+	ticks: {
+		read: {
+			label: messages.message("accountTitle"),
+			for: "people",
+			gives: ["config", "status", "discovered", "listEnvironments"],
+			atLeast: viewer,
 		},
-		check: { member: method(obj({}), AccountStatus), tick: "manage" },
-		listEnvironments: { member: method(obj({ placement: opt(Placement) }), arr(DiscoveredEnv)), tick: "read" },
+		manage: {
+			label: messages.message("tickManage"),
+			for: "people",
+			gives: ["read", "updateConfig", "check"],
+			atLeast: admin,
+		},
 	},
 });
 export type CodewireAccountId = IdOf<typeof CodewireAccount>;
@@ -127,6 +136,7 @@ export type SnapshotInfo = Static<typeof SnapshotInfo>;
 export const CodewireEnvironment = codewirePlugin.thing("environment", {
 	implements: Machine,
 	version: 1,
+	make: { atLeast: editor },
 	input: obj({
 		mode: oneOf("create", "attach"),
 		placement: opt(Placement),
@@ -143,19 +153,26 @@ export const CodewireEnvironment = codewirePlugin.thing("environment", {
 		idleSuspend: opt(str({ max: 32 })),
 		snapshot: opt(str({ max: 128 })),
 	}),
-	ticks: {
-		edit: { label: messages.message("tickEdit"), for: "people", gives: ["read"], atLeast: editor, here: true },
+	state: {
+		details: EnvDetails,
 	},
-	members: {
-		status: { schema: MachineStatus, tick: "read" },
-		details: { schema: EnvDetails, tick: "read" },
-		refresh: { member: method(obj({}), EnvDetails), tick: "edit" },
-		start: { member: method(obj({}), EnvDetails), tick: "edit" },
-		stop: { member: method(obj({}), EnvDetails), tick: "edit" },
-		suspend: { member: method(obj({}), EnvDetails), tick: "edit" },
-		resume: { member: method(obj({}), EnvDetails), tick: "edit" },
-		snapshot: { member: method(obj({ name: opt(str({ max: 128 })) }), SnapshotInfo), tick: "edit" },
-		fork: { member: method(obj({ name: str({ min: 1, max: 128 }) }), EnvDetails), tick: "edit" },
+	methods: {
+		refresh: method(obj({}), EnvDetails),
+		start: method(obj({}), EnvDetails),
+		stop: method(obj({}), EnvDetails),
+		suspend: method(obj({}), EnvDetails),
+		resume: method(obj({}), EnvDetails),
+		snapshot: method(obj({ name: opt(str({ max: 128 })) }), SnapshotInfo),
+		fork: method(obj({ name: str({ min: 1, max: 128 }) }), EnvDetails),
+	},
+	ticks: {
+		edit: {
+			label: messages.message("tickEdit"),
+			for: "people",
+			gives: ["details", "refresh", "start", "stop", "suspend", "resume", "snapshot", "fork"],
+			atLeast: editor,
+			here: true,
+		},
 	},
 });
 export type CodewireEnvironmentId = IdOf<typeof CodewireEnvironment>;
@@ -172,25 +189,39 @@ export const PreviewDetails = obj({
 });
 export type PreviewDetails = Static<typeof PreviewDetails>;
 
-export const CodewirePreviewView = codewirePlugin.id("preview-view");
+export const CodewirePreviewView = codewirePlugin.view("preview-view");
 
 export const CodewirePreview = codewirePlugin.thing("preview", {
 	version: 1,
+	make: { atLeast: editor },
 	input: obj({
 		env: CodewireEnvironmentId,
 		port: int({ min: 1, max: 65535 }),
 		path: opt(str({ max: 512 })),
 		access: opt(PreviewAccess),
 	}),
-	ticks: {
-		read: { label: messages.message("previewTitle"), for: "people", atLeast: viewer },
-		open: { label: messages.message("tickOpen"), for: "people", gives: ["read"], atLeast: editor, here: true },
+	state: {
+		details: PreviewDetails,
 	},
-	members: {
-		details: { schema: PreviewDetails, tick: "read" },
-		refresh: { member: method(obj({}), PreviewDetails), tick: "open" },
-		setPath: { member: method(obj({ path: str({ max: 512 }) }), PreviewDetails), tick: "open" },
-		setAccess: { member: method(obj({ access: PreviewAccess }), PreviewDetails), tick: "open" },
+	methods: {
+		refresh: method(obj({}), PreviewDetails),
+		setPath: method(obj({ path: str({ max: 512 }) }), PreviewDetails),
+		setAccess: method(obj({ access: PreviewAccess }), PreviewDetails),
+	},
+	ticks: {
+		read: {
+			label: messages.message("previewTitle"),
+			for: "people",
+			gives: ["details"],
+			atLeast: viewer,
+		},
+		open: {
+			label: messages.message("tickOpen"),
+			for: "people",
+			gives: ["read", "refresh", "setPath", "setAccess"],
+			atLeast: editor,
+			here: true,
+		},
 	},
 });
 export type CodewirePreviewId = IdOf<typeof CodewirePreview>;
