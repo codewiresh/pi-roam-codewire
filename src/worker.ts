@@ -55,31 +55,38 @@ export default defineFacet((host, self) => {
 	thingHarness(self, CodewireEnvironment);
 	thingHarness(self, CodewirePreview);
 
-	const targets = self.get(CodewireTargets, {});
-	const connections = new EnvConnections({
-		sshConnection,
-		piEnvDaemons,
-		RemoteExecutionEnv,
-		openProcess,
-		connectionFetch,
-		lookup: (machine, workspace, context) => targets.lookup({ machine, workspace }, context),
-	});
-	self.onDispose(() => connections.close());
-
-	contribute(host, codewirePlugin.id("machine-envs"), (c) => {
-		c.contribute(MachineEnvs, {
-			kind: CodewireEnvironment.name,
-			env: (machine, workspace, location, context) =>
-				connections.env(machine as CodewireEnvironmentId, workspace, location, context),
-			process: (machine, workspace, location, options, context) =>
-				connections.process(machine as CodewireEnvironmentId, workspace, location, options, context),
-			fetch: (machine, workspace, input, init, context) =>
-				connections.fetch(machine as CodewireEnvironmentId, workspace, input, init, context),
-			uploads: async (machine, workspace, context) => {
-				const info = await connections.info(machine as CodewireEnvironmentId, workspace, context);
-				return remoteUploadsDir(info);
+	contribute(host, codewirePlugin.id("machine-envs"), (part) => {
+		const connections = part.open(
+			async () =>
+				new EnvConnections({
+					sshConnection,
+					piEnvDaemons,
+					RemoteExecutionEnv,
+					openProcess,
+					connectionFetch,
+					lookup: (machine, workspace, context) =>
+						chord(
+							async (ctx) => (await ctx.get(CodewireTargets, {})).lookup({ machine, workspace }, ctx),
+							context,
+						),
+				}),
+			(opened) => opened.close(),
+		);
+		part.contribute(MachineEnvs, [
+			{
+				kind: CodewireEnvironment.name,
+				env: (machine, workspace, location, context) =>
+					connections.value.env(machine as CodewireEnvironmentId, workspace, location, context),
+				process: (machine, workspace, location, options, context) =>
+					connections.value.process(machine as CodewireEnvironmentId, workspace, location, options, context),
+				fetch: (machine, workspace, input, init, context) =>
+					connections.value.fetch(machine as CodewireEnvironmentId, workspace, input, init, context),
+				uploads: async (machine, workspace, context) => {
+					const info = await connections.value.info(machine as CodewireEnvironmentId, workspace, context);
+					return remoteUploadsDir(info);
+				},
 			},
-		});
+		]);
 	});
 
 	thingTools(self, CodewireEnvironment, {
