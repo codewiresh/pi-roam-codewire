@@ -1,7 +1,7 @@
-// Internal server <-> worker contract (`codewire.environments.targets`).
+// Internal server <-> worker / web contracts (`codewire.environments.targets`, `codewire.environments.discovery`).
 
-import { int, method, obj, Server, type Static, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { CodewireEnvironmentId, Placement } from "./contract.ts";
+import { arr, int, method, obj, Server, type Static, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { CodewireEnvironmentId, DiscoveredEnv, Placement } from "./contract.ts";
 import { codewirePlugin } from "./plugin.ts";
 
 export const CodewireTarget = obj({
@@ -23,5 +23,15 @@ export const CodewireTargets = codewirePlugin.remote("targets", {
 	admission: obj({}),
 	methods: {
 		lookup: method(obj({ machine: CodewireEnvironmentId, workspace: WorkspaceId }), CodewireTarget),
+	},
+});
+
+export const CodewireDiscovery = codewirePlugin.remote("discovery", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({}),
+	methods: {
+		list: method(undefined, arr(DiscoveredEnv)),
 	},
 });

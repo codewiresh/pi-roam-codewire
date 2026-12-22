@@ -1,13 +1,22 @@
-import { Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { InputOf } from "@earendil-works/pi-roam/v1";
-import { type MakeProps, type MakeState, useMakeState } from "@earendil-works/pi-roam/v1/web";
-import { useState } from "react";
-import type { CodewireEnvironment, Isolation, Placement } from "../contract.ts";
+import {
+	ErrorLine,
+	type MakeProps,
+	type MakeState,
+	useAction,
+	useHeld,
+	useMakeState,
+} from "@earendil-works/pi-roam/v1/web";
+import { useEffect, useState } from "react";
+import type { CodewireEnvironment, DiscoveredEnv, Isolation, Placement } from "../contract.ts";
+import { CodewireDiscovery } from "../own.ts";
 
 type EnvInput = InputOf<typeof CodewireEnvironment>;
+const NO_READ = [] as const;
 
 export function EnvMake({ onState, blocked }: MakeProps<EnvInput>) {
-	const [mode, setMode] = useState<"create" | "attach">("create");
+	const [mode, setMode] = useState<"create" | "attach">("attach");
 	const [placement, setPlacement] = useState<Placement>("cloud");
 	const [envName, setEnvName] = useState("");
 	const [repo, setRepo] = useState("");
@@ -18,12 +27,34 @@ export function EnvMake({ onState, blocked }: MakeProps<EnvInput>) {
 	const [isolation, setIsolation] = useState<Isolation>("standard");
 	const [idleSuspend, setIdleSuspend] = useState("");
 
+	const discovery = useHeld(CodewireDiscovery, {}, NO_READ);
+	const discoveryRef = discovery.kind === "ready" ? discovery.held : undefined;
+	const loadAction = useAction(discoveryRef);
+	const [envs, setEnvs] = useState<DiscoveredEnv[]>([]);
+	const [loadedOnce, setLoadedOnce] = useState(false);
+
+	useEffect(() => {
+		if (mode !== "attach" || !discoveryRef || loadedOnce || loadAction.pending) return;
+		setLoadedOnce(true);
+		void loadAction.run(async (ctx) => {
+			const list = await discoveryRef.plain.list(ctx);
+			setEnvs(list);
+			if (!envName && list.length > 0) {
+				const first = list[0];
+				if (first) {
+					setEnvName(first.name);
+					setPlacement(first.placement);
+				}
+			}
+		});
+	}, [mode, discoveryRef, loadedOnce]);
+
 	useMakeState(
 		onState,
 		(): MakeState<EnvInput> => {
 			const trimmed = envName.trim();
 			if (!trimmed) {
-				return { kind: "missing", line: "Enter an environment name", name: "" };
+				return { kind: "missing", line: "Select or enter an environment name", name: "" };
 			}
 			const input: EnvInput = {
 				mode,
@@ -44,15 +75,71 @@ export function EnvMake({ onState, blocked }: MakeProps<EnvInput>) {
 		[mode, placement, envName, repo, preset, cpu, memory, profile, isolation, idleSuspend],
 	);
 
+	const selectedKey = envs.some((e) => e.name === envName && e.placement === placement)
+		? `${placement}:${envName}`
+		: "";
+
 	return (
 		<Stack gap="small">
 			<label style={{ display: "grid", gap: 4 }}>
 				<span>Mode</span>
 				<select value={mode} disabled={blocked} onChange={(e) => setMode(e.target.value as "create" | "attach")}>
-					<option value="create">Create a new Codewire environment</option>
 					<option value="attach">Attach an existing Codewire environment</option>
+					<option value="create">Create a new Codewire environment</option>
 				</select>
 			</label>
+
+			{mode === "attach" && (
+				<Stack gap="small">
+					<div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+						<label style={{ display: "grid", gap: 4, flex: 1 }}>
+							<span>Existing environments</span>
+							<select
+								value={selectedKey}
+								disabled={blocked || loadAction.pending}
+								onChange={(e) => {
+									const val = e.target.value;
+									if (!val) return;
+									const idx = val.indexOf(":");
+									const nextPlacement = val.slice(0, idx) as Placement;
+									const nextName = val.slice(idx + 1);
+									setPlacement(nextPlacement);
+									setEnvName(nextName);
+								}}
+							>
+								<option value="">
+									{loadAction.pending
+										? "Loading Codewire environments…"
+										: envs.length > 0
+											? "Select an environment…"
+											: "No environments found (or type a name below)"}
+								</option>
+								{envs.map((e) => (
+									<option key={`${e.placement}:${e.name}`} value={`${e.placement}:${e.name}`}>
+										{e.name} · {e.placement}
+										{e.region ? ` (${e.region})` : ""} · {e.state}
+									</option>
+								))}
+							</select>
+						</label>
+						{discoveryRef && (
+							<Button
+								pending={loadAction.pending}
+								disabled={blocked}
+								onClick={() =>
+									loadAction.run(async (ctx) => {
+										const list = await discoveryRef.plain.list(ctx);
+										setEnvs(list);
+									})
+								}
+							>
+								Refresh
+							</Button>
+						)}
+					</div>
+					<ErrorLine text={loadAction.error} />
+				</Stack>
+			)}
 
 			<label style={{ display: "grid", gap: 4 }}>
 				<span>Placement</span>
