@@ -171,7 +171,6 @@ export const CodewireEnvironment = codewirePlugin.thing("environment", {
 			for: "people",
 			gives: ["details", "refresh", "start", "stop", "suspend", "resume", "snapshot", "fork"],
 			atLeast: editor,
-			here: true,
 		},
 	},
 });
@@ -220,7 +219,6 @@ export const CodewirePreview = codewirePlugin.thing("preview", {
 			for: "people",
 			gives: ["read", "refresh", "setPath", "setAccess"],
 			atLeast: editor,
-			here: true,
 		},
 	},
 });
