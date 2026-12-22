@@ -26,6 +26,15 @@ export const CodewireTargets = codewirePlugin.remote("targets", {
 	},
 });
 
+export const ConfiguredEnv = obj({
+	id: CodewireEnvironmentId,
+	envName: str(),
+	placement: Placement,
+	region: str(),
+	state: str(),
+});
+export type ConfiguredEnv = Static<typeof ConfiguredEnv>;
+
 export const CodewireDiscovery = codewirePlugin.remote("discovery", {
 	version: 1,
 	params: {},
@@ -33,5 +42,6 @@ export const CodewireDiscovery = codewirePlugin.remote("discovery", {
 	admission: obj({}),
 	methods: {
 		list: method(undefined, arr(DiscoveredEnv)),
+		listConfigured: method(undefined, arr(ConfiguredEnv)),
 	},
 });

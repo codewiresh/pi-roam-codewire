@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "codewire.environments",
-	"version": "0.1.9",
+	"version": "0.1.10",
 	"title": "Codewire",
 	"description": "Give your Pi Roam agent isolated Codewire Cloud Sandboxes and Local VMs with credential-proxy security, instant suspend/resume, snapshots, and live previews beside the chat.",
 	"icon": "cloud"

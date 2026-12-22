@@ -4,6 +4,7 @@ import { allow, constant, type FacetHost, forbidden, type PiRoamPrincipal } from
 import { machineAccess } from "@earendil-works/pi-roam/v1/server/environments";
 import { CodewireDiscovery, CodewireTargets } from "../own.ts";
 import { CodewireAccess } from "./access.ts";
+import { CodewireStore } from "./store.ts";
 
 export function serveTargets(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(
@@ -27,8 +28,10 @@ export function serveTargets(host: FacetHost<PiRoamPrincipal>): void {
 		CodewireDiscovery,
 		(_params, _principal, _admitted, self) => {
 			const access = self.get(CodewireAccess, {});
+			const store = self.get(CodewireStore, {});
 			return {
 				list: (ctx) => access.listEnvironments({}, ctx),
+				listConfigured: (ctx) => store.listConfiguredEnvs({}, ctx),
 			};
 		},
 		{ admit: () => constant(allow({})) },

@@ -1,6 +1,7 @@
 // Persistent Chord documents for `codewire.environments`.
 
 import {
+	arr,
 	type FacetHost,
 	int,
 	keyed,
@@ -20,6 +21,7 @@ import {
 	Placement,
 	PreviewAccess,
 } from "../contract.ts";
+import { ConfiguredEnv } from "../own.ts";
 import { codewirePlugin } from "../plugin.ts";
 
 export const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
@@ -89,6 +91,14 @@ const EnvsDoc = codewirePlugin.document("environments", {
 	}),
 });
 
+const EnvIndexDoc = codewirePlugin.document("env-index", {
+	schema: obj({ ids: arr(CodewireEnvironmentId) }),
+	version: 1,
+	persist: true,
+	checkpointWhen: () => true,
+	initial: () => ({ ids: [] }),
+});
+
 const PreviewsDoc = codewirePlugin.document("previews", {
 	schema: StoredPreviewDoc,
 	version: 1,
@@ -114,6 +124,7 @@ export const CodewireStore = codewirePlugin.local("store", {
 		setAccount: method(AccountConfig, AccountConfig),
 		putEnv: method(obj({ thing: CodewireEnvironmentId, value: StoredEnvDoc }), StoredEnvDoc),
 		deleteEnv: method(obj({ thing: CodewireEnvironmentId }), nul()),
+		listConfiguredEnvs: method(obj({}), arr(ConfiguredEnv)),
 		putPreview: method(obj({ thing: CodewirePreviewId, value: StoredPreviewDoc }), StoredPreviewDoc),
 		deletePreview: method(obj({ thing: CodewirePreviewId }), nul()),
 	},
@@ -123,6 +134,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(CodewireStore, (_params, self) => {
 		const account = self.document(AccountDoc);
 		const envs = self.document(EnvsDoc);
+		const envIndex = self.document(EnvIndexDoc);
 		const previews = self.document(PreviewsDoc);
 		return {
 			account,
@@ -143,11 +155,35 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					},
 					ctx,
 				);
+				await envIndex.change((draft) => {
+					if (!draft.ids.includes(thing)) {
+						draft.ids.push(thing);
+					}
+				}, ctx);
 				return value;
 			},
 			deleteEnv: async ({ thing }, ctx) => {
 				await envs.retire(thing, ctx);
+				await envIndex.change((draft) => {
+					draft.ids = draft.ids.filter((id) => id !== thing);
+				}, ctx);
 				return null;
+			},
+			listConfiguredEnvs: async (_args, ctx) => {
+				const out: ConfiguredEnv[] = [];
+				for (const id of envIndex.value.ids) {
+					const rec = await envs.get(id, ctx);
+					if (rec && rec.envName) {
+						out.push({
+							id,
+							envName: rec.envName,
+							placement: rec.placement,
+							region: rec.region,
+							state: rec.state,
+						});
+					}
+				}
+				return out;
 			},
 			putPreview: async ({ thing, value }, ctx) => {
 				await previews.change(

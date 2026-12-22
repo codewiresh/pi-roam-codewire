@@ -89,11 +89,21 @@ export function servePreview(host: FacetHost<PiRoamPrincipal>): void {
 			const store = await ctx.get(CodewireStore, {});
 			const access = input.access ?? store.account.value.config.defaultPreviewAccess;
 			const path = normalizePreviewPath(input.path);
+			// Accept either a CodewireEnvironment thing ID or a configured environment name (e.g. "sketch-vm").
+			let resolvedEnv = input.env;
+			const directRec = await store.envs.get(resolvedEnv, ctx);
+			if (!directRec || !directRec.envName) {
+				const configured = await store.listConfiguredEnvs({}, ctx);
+				const byName = configured.find((e) => e.envName === resolvedEnv);
+				if (byName) {
+					resolvedEnv = byName.id;
+				}
+			}
 			await store.putPreview(
 				{
 					thing: thing as CodewirePreviewId,
 					value: {
-						env: input.env,
+						env: resolvedEnv,
 						port: input.port,
 						path,
 						access,
