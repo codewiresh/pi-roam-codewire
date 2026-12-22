@@ -18,11 +18,11 @@ export type CodewireTarget = Static<typeof CodewireTarget>;
 
 export const CodewireTargets = codewirePlugin.remote("targets", {
 	version: 1,
-	params: {},
+	params: { workspace: WorkspaceId, machine: CodewireEnvironmentId },
 	hostAddress: () => Server(),
 	admission: obj({}),
 	methods: {
-		lookup: method(obj({ machine: CodewireEnvironmentId, workspace: WorkspaceId }), CodewireTarget),
+		target: method(undefined, CodewireTarget),
 	},
 });
 

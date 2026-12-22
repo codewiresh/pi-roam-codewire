@@ -64,7 +64,7 @@ export default defineFacet((host, self) => {
 					connectionFetch,
 					lookup: (machine, workspace, context) =>
 						chord(
-							async (ctx) => (await ctx.get(CodewireTargets, {})).lookup({ machine, workspace }, ctx),
+							async (ctx) => (await ctx.get(CodewireTargets, { workspace, machine })).target(ctx),
 							context,
 						),
 				}),
