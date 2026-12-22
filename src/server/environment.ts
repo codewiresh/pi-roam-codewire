@@ -2,6 +2,7 @@
 
 import type { FacetHost, PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { machineStatus } from "@earendil-works/pi-roam/v1/server/environments";
 import { CodewireEnvironment, type CodewireEnvironmentId } from "../contract.ts";
 import { CodewireAccess } from "./access.ts";
 import { cwCreate, cwInfo } from "./cw.ts";
@@ -69,11 +70,7 @@ export function serveEnvironment(host: FacetHost<PiRoamPrincipal>): void {
 			const stored = store.envs.at(envId);
 
 			return {
-				status: () =>
-					self.derive([stored], ([s]) => {
-						if (!s || !s.envName) return "unavailable" as const;
-						return s.problem ? ("unavailable" as const) : ("ready" as const);
-					}),
+				status: machineStatus(self, envId),
 				details: () =>
 					self.derive([stored], ([s]) => ({
 						envName: s?.envName ?? "",
