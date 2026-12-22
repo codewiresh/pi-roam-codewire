@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-22
+
+- Remove `package.json` from the release branch so `pi-roam plugin install https://github.com/codewiresh/pi-roam-codewire` installs directly from Git without running `npm install` (required while `@earendil-works/pi-roam` is not yet on the public npm registry).
+
 ## [0.1.0] - 2026-12-22
 
 - Initial release of the Codewire plugin for Pi Roam (`codewire.environments`).
