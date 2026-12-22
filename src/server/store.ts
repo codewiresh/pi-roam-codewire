@@ -95,7 +95,7 @@ const PreviewsDoc = codewirePlugin.document("previews", {
 	keyed: true,
 	persist: true,
 	initial: () => ({
-		env: "" as CodewireEnvironmentId,
+		env: "unassigned" as CodewireEnvironmentId,
 		port: 0,
 		path: "/",
 		access: "creator" as const,
