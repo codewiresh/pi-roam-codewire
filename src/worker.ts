@@ -4,7 +4,7 @@
 // - Exposes `thingTools` so agents can create, attach, start, stop, suspend, resume, snapshot, fork environments,
 //   and open live previews beside the chat.
 
-import { agentTool, bool, contribute, defineFacet, int, obj, opt, str, Workspace } from "@earendil-works/pi-roam/v1";
+import { agentTool, bool, contribute, defineFacet, int, obj, opt, str, Workspace, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	chord,
 	connectionFetch,
@@ -97,6 +97,7 @@ export default defineFacet((host, self) => {
 					"Creates a new Codewire Cloud Sandbox or Local VM and registers it as a machine in this workspace. Answers `{ env }`.",
 				parameters: obj({
 					name: str({ min: 1, max: 128 }),
+					workspace: opt(WorkspaceId),
 					envName: opt(str({ min: 1, max: 128 })),
 					placement: opt(Placement),
 					repo: opt(str({ max: 512 })),
@@ -117,7 +118,7 @@ export default defineFacet((host, self) => {
 						async (ctx) =>
 							makeAsAgents(
 								here.workspace,
-								undefined,
+								args.workspace,
 								CodewireEnvironment,
 								{
 									name: args.name,
@@ -151,6 +152,7 @@ export default defineFacet((host, self) => {
 					"Attaches an existing Codewire Cloud Sandbox or Local VM to this workspace as a machine. Answers `{ env }`.",
 				parameters: obj({
 					name: str({ min: 1, max: 128 }),
+					workspace: opt(WorkspaceId),
 					envName: str({ min: 1, max: 128 }),
 					placement: opt(Placement),
 				}),
@@ -160,7 +162,7 @@ export default defineFacet((host, self) => {
 						async (ctx) =>
 							makeAsAgents(
 								here.workspace,
-								undefined,
+								args.workspace,
 								CodewireEnvironment,
 								{
 									name: args.name,
@@ -264,17 +266,18 @@ export default defineFacet((host, self) => {
 				parameters: obj({
 					env: CodewireEnvironmentId,
 					port: int({ min: 1, max: 65535 }),
+					workspace: opt(WorkspaceId),
 					name: opt(str({ min: 1, max: 128 })),
 					path: opt(str({ max: 512 })),
 					access: opt(PreviewAccess),
 				}),
 				structuredOutputSchema: obj({ preview: CodewirePreviewId }),
-				execute: async ({ env, port, name, path, access }, _api, context) => {
+				execute: async ({ env, port, workspace, name, path, access }, _api, context) => {
 					const preview = await chord(
 						async (ctx) =>
 							makeAsAgents(
 								here.workspace,
-								undefined,
+								workspace,
 								CodewirePreview,
 								{
 									name: name ?? `Preview :${port}`,
