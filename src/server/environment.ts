@@ -2,7 +2,7 @@
 
 import type { FacetHost, PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
-import { machineStatus } from "@earendil-works/pi-roam/v1/server/environments";
+import { machineGone, machineStatus } from "@earendil-works/pi-roam/v1/server/environments";
 import { CodewireEnvironment, type CodewireEnvironmentId } from "../contract.ts";
 import { CodewireAccess } from "./access.ts";
 import { cwCreate, cwInfo } from "./cw.ts";
@@ -10,7 +10,7 @@ import { CodewireStore } from "./store.ts";
 
 export function serveEnvironment(host: FacetHost<PiRoamPrincipal>): void {
 	thingServer(host, CodewireEnvironment, {
-		create: async ({ thing, input }, ctx) => {
+		making: async ({ thing, input }, ctx) => {
 			const store = await ctx.get(CodewireStore, {});
 			const config = store.account.value.config;
 			const placement = input.placement ?? config.defaultPlacement;
@@ -58,7 +58,8 @@ export function serveEnvironment(host: FacetHost<PiRoamPrincipal>): void {
 			);
 		},
 
-		remove: async ({ thing }, ctx) => {
+		deleted: async (thing, ctx) => {
+			await machineGone(thing, ctx);
 			const store = await ctx.get(CodewireStore, {});
 			await store.deleteEnv({ thing: thing as CodewireEnvironmentId }, ctx);
 		},

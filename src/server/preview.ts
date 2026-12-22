@@ -85,7 +85,7 @@ export function servePreview(host: FacetHost<PiRoamPrincipal>): void {
 	}
 
 	thingServer(host, CodewirePreview, {
-		create: async ({ thing, input }, ctx) => {
+		making: async ({ thing, input }, ctx) => {
 			const store = await ctx.get(CodewireStore, {});
 			const access = input.access ?? store.account.value.config.defaultPreviewAccess;
 			const path = normalizePreviewPath(input.path);
@@ -106,7 +106,7 @@ export function servePreview(host: FacetHost<PiRoamPrincipal>): void {
 			await publishAndSave(thing as CodewirePreviewId, { path, access }, ctx);
 		},
 
-		remove: async ({ thing }, ctx) => {
+		deleted: async (thing, ctx) => {
 			const store = await ctx.get(CodewireStore, {});
 			await store.deletePreview({ thing: thing as CodewirePreviewId }, ctx);
 		},
