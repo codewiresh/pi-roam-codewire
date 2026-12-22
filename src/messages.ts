@@ -1,0 +1,32 @@
+import { codewirePlugin } from "./plugin.ts";
+
+export const messages = codewirePlugin.messages({
+	en: {
+		accountTitle: "Codewire",
+		envTitle: "Codewire Environment",
+		previewTitle: "Codewire Preview",
+		previewViewTitle: "Preview",
+		tickManage: "Manage",
+		tickEdit: "Edit",
+		tickOpen: "Open",
+		statusReady: "Ready",
+		statusUnavailable: "Unavailable",
+		checkConnection: "Check connection",
+		checking: "Checking…",
+		save: "Save",
+		saving: "Saving…",
+		create: "Create",
+		creating: "Creating…",
+		attach: "Attach",
+		attaching: "Attaching…",
+		start: "Start",
+		stop: "Stop",
+		suspend: "Suspend",
+		resume: "Resume",
+		snapshot: "Snapshot",
+		refresh: "Refresh",
+		openInTab: "Open in new tab",
+		reload: "Reload",
+		makePreview: "Make",
+	},
+});
