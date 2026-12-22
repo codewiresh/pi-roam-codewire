@@ -4,7 +4,6 @@ import {
 	BACKGROUND_CONTEXT,
 	type Context,
 	type FollowObserver,
-	type PersonId,
 	type PiRoamPrincipal,
 	type Self,
 } from "@earendil-works/pi-roam/v1";
@@ -13,6 +12,7 @@ import type { Forward, ForwardId, MachineForwards, Opened } from "@earendil-work
 import { type ForwardCarrier, ForwardCarriers } from "@earendil-works/pi-roam/v1/server/ports";
 import { CodewireEnvironment, type CodewireEnvironmentId } from "../contract.ts";
 import { CodewireAccess } from "./access.ts";
+import { problemOf } from "./problems.ts";
 
 const NOTHING_YET = Symbol("nothing-yet");
 
@@ -32,28 +32,47 @@ function portOfForwardId(id: ForwardId): number {
 	return m ? Number(m[1]) : 0;
 }
 
+function toForward(
+	port: number,
+	label: string,
+	url: string,
+	isPublic: boolean,
+	opened: Opened | null,
+): Forward {
+	const cleanUrl = url || null;
+	return {
+		forward: forwardIdOf(port),
+		port,
+		name: label || "",
+		public: isPublic,
+		opened,
+		url: cleanUrl,
+		publicUrl: isPublic ? cleanUrl : null,
+	};
+}
+
 export function serveCodewireForwards(self: Self<PiRoamPrincipal>): void {
 	const access = self.get(CodewireAccess, {});
 	const followed = new Map<MachineId, Followed>();
 	const openedBy = new Map<string, Opened>();
 
 	const openedKey = (machine: MachineId, port: number) => `${machine}:${port}`;
-	const fallbackOpened = (): Opened => ({ kind: "person", person: "owner" as PersonId });
 
 	const read = async (machine: MachineId, context: Context): Promise<MachineForwards> => {
 		try {
 			const list = await access.listPorts({ machine: machine as CodewireEnvironmentId }, context);
-			const forwards: Forward[] = list.map((p) => ({
-				id: forwardIdOf(p.port),
-				port: p.port,
-				name: p.label || `port-${p.port}`,
-				url: p.url,
-				public: p.access === "public",
-				opened: openedBy.get(openedKey(machine, p.port)) ?? fallbackOpened(),
-			}));
-			return { status: "ready", forwards };
-		} catch {
-			return { status: "unavailable", forwards: [] };
+			const forwards: Forward[] = list.map((p) =>
+				toForward(
+					p.port,
+					p.label,
+					p.url,
+					p.access === "public",
+					openedBy.get(openedKey(machine, p.port)) ?? null,
+				),
+			);
+			return { status: { kind: "ready" }, forwards };
+		} catch (error) {
+			return { status: { kind: "unavailable", problem: problemOf(error) }, forwards: [] };
 		}
 	};
 
@@ -111,14 +130,13 @@ export function serveCodewireForwards(self: Self<PiRoamPrincipal>): void {
 			);
 			const next = await read(machine, context);
 			publish(machine, next);
-			return {
-				id: forwardIdOf(mapped.port),
-				port: mapped.port,
-				name: mapped.label,
-				url: mapped.url,
-				public: mapped.access === "public",
-				opened: request.opened,
-			};
+			return toForward(
+				mapped.port,
+				mapped.label,
+				mapped.url,
+				mapped.access === "public",
+				request.opened,
+			);
 		},
 		setPublic: async (machine, request, context) => {
 			const port = portOfForwardId(request.forward);
@@ -132,14 +150,13 @@ export function serveCodewireForwards(self: Self<PiRoamPrincipal>): void {
 			);
 			const next = await read(machine, context);
 			publish(machine, next);
-			return {
-				id: forwardIdOf(mapped.port),
-				port: mapped.port,
-				name: mapped.label,
-				url: mapped.url,
-				public: mapped.access === "public",
-				opened: openedBy.get(openedKey(machine, mapped.port)) ?? fallbackOpened(),
-			};
+			return toForward(
+				mapped.port,
+				mapped.label,
+				mapped.url,
+				mapped.access === "public",
+				openedBy.get(openedKey(machine, mapped.port)) ?? null,
+			);
 		},
 		close: async (machine, forward, context) => {
 			const port = portOfForwardId(forward);
